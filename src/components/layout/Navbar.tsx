@@ -3,11 +3,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Menu,
   X,
-  Dumbbell,
   UserRound,
   LayoutDashboard,
   LogOut,
@@ -18,6 +18,9 @@ type UserProfile = {
   display_name: string;
   role: "client" | "trainer" | "gym_owner" | "admin";
 };
+
+const LOGO_URL =
+  "https://tdrqfjjxgcidckwgnpfl.supabase.co/storage/v1/object/public/Images/Logo/FX_logo_transparent.svg";
 
 const navigation = [
   { name: "Home", href: "/" },
@@ -119,22 +122,21 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-white/[0.07] bg-brand-background/95 backdrop-blur-xl">
-      <nav className="mx-auto flex h-20 max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-10">
-        {/* Logo */}
-        <Link href="/" className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-lime text-brand-background">
-            <Dumbbell size={22} strokeWidth={2.5} />
-          </div>
+      <nav className="mx-auto flex h-24 max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-10">
 
-          <div className="flex flex-col">
-            <span className="text-lg font-extrabold tracking-tight text-brand-cream">
-              FitX <span className="text-brand-lime">Lanka</span>
-            </span>
-            <span className="text-[9px] font-medium uppercase tracking-[0.25em] text-gray-500">
-              Fitness Marketplace
-            </span>
-          </div>
-        </Link>
+        {/* Logo and brand name */}
+        {/* Logo */}
+<Link href="/" className="flex shrink-0 items-center">
+  <Image
+    src={LOGO_URL}
+    alt="FitX Lanka"
+    width={240}
+    height={80}
+    priority
+    unoptimized
+    className="h-[76px] w-auto object-contain"
+  />
+</Link>
 
         {/* Desktop navigation */}
         <div className="hidden items-center gap-9 md:flex">

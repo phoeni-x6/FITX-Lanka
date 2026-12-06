@@ -1,7 +1,11 @@
 
 import Link from "next/link";
-import { Dumbbell, ArrowUpRight } from "lucide-react";
+import Image from "next/image";
+import { ArrowUpRight } from "lucide-react";
 import { FaInstagram, FaFacebookF } from "react-icons/fa";
+
+const LOGO_URL =
+  "https://tdrqfjjxgcidckwgnpfl.supabase.co/storage/v1/object/public/Images/Logo/FX_logo_transparent.svg";
 
 const footerLinks = {
   platform: [
@@ -29,19 +33,16 @@ export default function Footer() {
 
           {/* Brand */}
           <div className="lg:col-span-2">
-            <Link href="/" className="inline-flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-lime text-brand-background">
-                <Dumbbell size={23} strokeWidth={2.5} />
-              </div>
-
-              <div>
-                <h2 className="text-xl font-extrabold text-brand-cream">
-                  FitX <span className="text-brand-lime">Lanka</span>
-                </h2>
-                <p className="text-[9px] font-medium uppercase tracking-[0.25em] text-gray-500">
-                  Fitness Marketplace
-                </p>
-              </div>
+            <Link href="/" className="inline-flex items-center">
+              <Image
+                src={LOGO_URL}
+                alt="FitX Lanka"
+                width={240}
+                height={80}
+                priority
+                unoptimized
+                className="h-[68px] w-auto object-contain object-left"
+              />
             </Link>
 
             <p className="mt-6 max-w-sm text-sm leading-7 text-gray-400">

@@ -28,7 +28,7 @@ type Gym = {
   is_approved: boolean;
 };
 
-type Booking = {
+export type Booking = {
   id: string;
   client_id: string;
   request_type: string;
@@ -38,6 +38,9 @@ type Booking = {
   status: string;
   provider_response: string | null;
   created_at: string;
+  client_display_name: string | null;
+  client_phone: string | null;
+  client_avatar_url: string | null;
 };
 
 export default function GymDashboardPage() {
@@ -92,18 +95,15 @@ export default function GymDashboardPage() {
 
       setGym(gymData);
 
-      // Load booking requests for this gym.
-      const { data: bookingData, error: bookingError } = await supabase
-        .from("bookings")
-        .select(
-          "id, client_id, request_type, preferred_start_at, preferred_end_at, message, status, provider_response, created_at"
-        )
-        .eq("gym_id", gymData.id)
-        .order("created_at", { ascending: false });
+      // Retrieve gym bookings and client details through the secure RPC.
+      const { data: bookingData, error: bookingError } =
+        await supabase.rpc("get_gym_dashboard_bookings", {
+          p_gym_id: gymData.id,
+        });
 
       if (bookingError) throw bookingError;
 
-      setBookings(bookingData || []);
+      setBookings((bookingData || []) as Booking[]);
     } catch (err) {
       console.error("Gym dashboard error:", err);
 

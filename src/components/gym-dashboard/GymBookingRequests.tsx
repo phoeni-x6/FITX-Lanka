@@ -2,6 +2,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Image from "next/image";
 import {
   CalendarDays,
   Clock3,
@@ -12,12 +13,17 @@ import {
   Filter,
   MessageSquare,
   Inbox,
+  Eye,
+  Phone,
+  UserRound,
+  X,
 } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
 
 export type GymBooking = {
   id: string;
+  client_id: string;
   request_type: string;
   status: string;
   preferred_start_at: string | null;
@@ -25,6 +31,9 @@ export type GymBooking = {
   message: string | null;
   provider_response?: string | null;
   created_at: string;
+  client_display_name: string | null;
+  client_phone: string | null;
+  client_avatar_url: string | null;
 };
 
 type Props = {
@@ -50,6 +59,8 @@ export default function GymBookingRequests({
   const [responses, setResponses] = useState<Record<string, string>>({});
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState("all");
+  const [selectedBooking, setSelectedBooking] =
+    useState<GymBooking | null>(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -71,6 +82,18 @@ export default function GymBookingRequests({
       dateStyle: "medium",
       timeStyle: "short",
     });
+  };
+
+  const getInitials = (name: string | null) => {
+    if (!name?.trim()) return "CL";
+
+    return name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0])
+      .join("")
+      .toUpperCase();
   };
 
   const statusStyle = (status: string) => {
@@ -107,7 +130,7 @@ export default function GymBookingRequests({
     setSuccess("");
 
     try {
-      const { error: rpcError } = await supabase.rpc(
+      const { data, error: rpcError } = await supabase.rpc(
         "respond_to_booking",
         {
           p_booking_id: bookingId,
@@ -117,6 +140,20 @@ export default function GymBookingRequests({
       );
 
       if (rpcError) throw rpcError;
+
+      // Handle RPC functions that return { success: false, error: "..." }.
+      if (
+        data &&
+        typeof data === "object" &&
+        "success" in data &&
+        data.success === false
+      ) {
+        throw new Error(
+          "error" in data && typeof data.error === "string"
+            ? data.error
+            : "Unable to update this booking request."
+        );
+      }
 
       setSuccess(
         status === "accepted"
@@ -276,6 +313,8 @@ export default function GymBookingRequests({
           {filteredBookings.map((booking) => {
             const isProcessing = processingId === booking.id;
             const isPending = booking.status === "pending";
+            const clientName =
+              booking.client_display_name?.trim() || "Unknown client";
 
             return (
               <article
@@ -311,6 +350,57 @@ export default function GymBookingRequests({
                   >
                     {booking.status}
                   </span>
+                </div>
+
+                {/* Client information */}
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-lime/10 bg-brand-lime/[0.04] p-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-brand-lime/10 text-sm font-bold text-brand-lime">
+                      {booking.client_avatar_url ? (
+                        <Image
+                          src={booking.client_avatar_url}
+                          alt={clientName}
+                          fill
+                          sizes="44px"
+                          unoptimized
+                          className="object-cover"
+                        />
+                      ) : (
+                        getInitials(booking.client_display_name)
+                      )}
+                    </div>
+
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
+                        Booking made by
+                      </p>
+                      <p className="mt-1 truncate text-sm font-bold text-brand-cream">
+                        {clientName}
+                      </p>
+                      {booking.client_phone ? (
+                        <a
+                          href={`tel:${booking.client_phone}`}
+                          className="mt-1 inline-flex items-center gap-1.5 text-xs text-gray-400 transition hover:text-brand-lime"
+                        >
+                          <Phone size={11} />
+                          {booking.client_phone}
+                        </a>
+                      ) : (
+                        <p className="mt-1 text-xs text-gray-500">
+                          Phone number unavailable
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setSelectedBooking(booking)}
+                    className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-brand-lime/20 px-3 py-2 text-xs font-semibold text-brand-lime transition hover:bg-brand-lime/10"
+                  >
+                    <Eye size={14} />
+                    View Details
+                  </button>
                 </div>
 
                 {/* Preferred dates */}
@@ -441,6 +531,196 @@ export default function GymBookingRequests({
               </article>
             );
           })}
+        </div>
+      )}
+
+      {/* Booking details modal */}
+      {selectedBooking && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/75 p-4 backdrop-blur-sm"
+          onClick={() => setSelectedBooking(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="gym-booking-details-title"
+            className="my-auto w-full max-w-lg overflow-hidden rounded-2xl border border-white/10 bg-brand-card shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            {/* Modal header */}
+            <div className="flex items-center justify-between border-b border-white/[0.07] p-5">
+              <div>
+                <h3
+                  id="gym-booking-details-title"
+                  className="text-base font-bold"
+                >
+                  Booking Details
+                </h3>
+                <p className="mt-1 text-xs text-gray-500">
+                  Full information about this request
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSelectedBooking(null)}
+                aria-label="Close booking details"
+                className="rounded-lg p-2 text-gray-400 transition hover:bg-white/5 hover:text-white"
+              >
+                <X size={19} />
+              </button>
+            </div>
+
+            <div className="max-h-[75vh] space-y-5 overflow-y-auto p-5">
+              {/* Client profile */}
+              <div className="flex items-center gap-4 rounded-xl border border-brand-lime/10 bg-brand-lime/[0.04] p-4">
+                <div className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/10 bg-brand-lime/10 text-lg font-bold text-brand-lime">
+                  {selectedBooking.client_avatar_url ? (
+                    <Image
+                      src={selectedBooking.client_avatar_url}
+                      alt={selectedBooking.client_display_name || "Client"}
+                      fill
+                      sizes="56px"
+                      unoptimized
+                      className="object-cover"
+                    />
+                  ) : (
+                    getInitials(selectedBooking.client_display_name)
+                  )}
+                </div>
+
+                <div className="min-w-0">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500">
+                    Client
+                  </p>
+                  <p className="mt-1 truncate text-base font-bold text-brand-cream">
+                    {selectedBooking.client_display_name || "Unknown client"}
+                  </p>
+
+                  {selectedBooking.client_phone ? (
+                    <a
+                      href={`tel:${selectedBooking.client_phone}`}
+                      className="mt-1 inline-flex items-center gap-2 text-xs text-brand-lime hover:underline"
+                    >
+                      <Phone size={13} />
+                      {selectedBooking.client_phone}
+                    </a>
+                  ) : (
+                    <p className="mt-1 text-xs text-gray-500">
+                      Phone number unavailable
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Request information */}
+              <div>
+                <p className="mb-3 text-[10px] font-bold uppercase tracking-wider text-gray-500">
+                  Request information
+                </p>
+
+                <div className="space-y-3 rounded-xl border border-white/[0.07] p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-xs text-gray-500">
+                      Request type
+                    </span>
+                    <span className="text-right text-xs font-semibold text-brand-cream">
+                      {formatRequestType(selectedBooking.request_type)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-xs text-gray-500">
+                      Status
+                    </span>
+                    <span
+                      className={`rounded-full border px-3 py-1 text-[10px] font-bold capitalize ${statusStyle(
+                        selectedBooking.status
+                      )}`}
+                    >
+                      {selectedBooking.status}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-xs text-gray-500">
+                      Received
+                    </span>
+                    <span className="text-right text-xs text-brand-cream">
+                      {formatDate(selectedBooking.created_at)}
+                    </span>
+                  </div>
+
+                  <div className="border-t border-white/[0.07] pt-3">
+                    <p className="text-xs text-gray-500">
+                      Preferred schedule
+                    </p>
+                    {selectedBooking.request_type === "membership_enquiry" ? (
+                      <p className="mt-2 text-xs text-gray-400">
+                        Membership enquiry. No visit date was requested.
+                      </p>
+                    ) : (
+                      <div className="mt-2 space-y-2 text-xs text-brand-cream">
+                        <p>
+                          Start: {formatDate(selectedBooking.preferred_start_at)}
+                        </p>
+                        {selectedBooking.preferred_end_at && (
+                          <p>
+                            End: {formatDate(selectedBooking.preferred_end_at)}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Client message */}
+              <div>
+                <div className="mb-2 flex items-center gap-2">
+                  <MessageSquare size={14} className="text-brand-lime" />
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
+                    Client message
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-4">
+                  <p className="whitespace-pre-wrap text-xs leading-6 text-gray-300">
+                    {selectedBooking.message || "No message provided."}
+                  </p>
+                </div>
+              </div>
+
+              {/* Provider response */}
+              {selectedBooking.provider_response && (
+                <div>
+                  <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-brand-lime">
+                    Your response
+                  </p>
+                  <div className="rounded-xl border border-brand-lime/10 bg-brand-lime/[0.04] p-4">
+                    <p className="whitespace-pre-wrap text-xs leading-6 text-gray-300">
+                      {selectedBooking.provider_response}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Request ID */}
+              <div className="border-t border-white/[0.07] pt-4">
+                <p className="text-[10px] text-gray-600">
+                  Request ID: {selectedBooking.id}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSelectedBooking(null)}
+                className="w-full rounded-xl border border-white/10 px-4 py-3 text-xs font-semibold text-gray-300 transition hover:bg-white/5"
+              >
+                Close Details
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </section>
